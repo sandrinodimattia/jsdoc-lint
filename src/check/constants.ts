@@ -6,7 +6,16 @@ export const DEFAULT_ROOTS = ['apps', 'packages'];
 /**
  * Default source file extensions included in the scan.
  */
-export const DEFAULT_INCLUDE_EXTENSIONS = ['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.mts', '.cts'];
+export const DEFAULT_INCLUDE_EXTENSIONS = [
+  '.js',
+  '.jsx',
+  '.ts',
+  '.tsx',
+  '.mjs',
+  '.cjs',
+  '.mts',
+  '.cts',
+];
 
 /**
  * Default path fragments excluded from scanning.
@@ -32,4 +41,9 @@ export const DEFAULT_EXCLUDE_PATHS = [
 /**
  * Default filename patterns excluded from scanning.
  */
-export const DEFAULT_EXCLUDE_FILES = ['\\.d\\.[cm]?ts$', '\\.test\\.[^.]+$', '\\.spec\\.[^.]+$', '\\.stories\\.[^.]+$'];
+export const DEFAULT_EXCLUDE_FILES = [
+  String.raw`\.d\.[cm]?ts$`,
+  String.raw`\.test\.[^.]+$`,
+  String.raw`\.spec\.[^.]+$`,
+  String.raw`\.stories\.[^.]+$`,
+];

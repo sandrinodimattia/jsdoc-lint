@@ -2,7 +2,7 @@
 
 Context is king. JSDoc lets teams colocate durable, human-readable context directly with the code agents need to inspect and modify. `jsdoc-lint` helps validate that your codebase has the necessary JSDoc comments in place, so important intent, constraints, and usage notes stay close to the code, giving your agents the necessary context co-located with your code.
 
-`jsdoc-lint` is authored in TypeScript, publishes built JavaScript and declarations, and targets Node.js 24. The checker covers:
+`jsdoc-lint` is authored in TypeScript, publishes built JavaScript and declarations, and runs on Node.js 24.11+ or 26+. The checker covers:
 
 - top-level functions and function-valued declarations
 - classes, interfaces, and type aliases
@@ -108,18 +108,13 @@ Schema properties use the same multiline JSDoc and member-spacing requirements a
 ## Library
 
 ```ts
-import {
-  formatReport,
-  loadConfig,
-  normalizeOptions,
-  runCheck
-} from "jsdoc-lint";
+import { formatReport, loadConfig, normalizeOptions, runCheck } from 'jsdoc-lint';
 
 const { config, configRoot } = loadConfig({ cwd: process.cwd() });
 const options = normalizeOptions({
   cwd: process.cwd(),
   workspaceRoot: configRoot,
-  config
+  config,
 });
 
 const result = runCheck(options);
@@ -130,9 +125,11 @@ console.log(formatReport(result));
 
 ```sh
 pnpm install
-pnpm test
-pnpm run test:coverage
-pnpm run typecheck
-pnpm run build
-pnpm run test:package
+pnpm check
+pnpm test:coverage
+pnpm build
+pnpm pack --out /tmp/jsdoc-lint.tgz
+pnpm test:package /tmp/jsdoc-lint.tgz
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the layout and the release process.

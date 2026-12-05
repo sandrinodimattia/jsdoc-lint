@@ -1,14 +1,13 @@
 import * as ts from 'typescript/unstable/ast';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
+
+import type { SchemaJsDocOptions, SchemaPropertyKind } from './schema-declarations.js';
+
 import { parseSourceText } from './files.js';
-import {
-  createSchemaPropertyClassifier,
-  type SchemaJsDocOptions,
-  type SchemaPropertyKind,
-} from './schema-declarations.js';
+import { createSchemaPropertyClassifier } from './schema-declarations.js';
 
 describe('createSchemaPropertyClassifier', () => {
-  test('recognizes supported imports, shorthand properties, and wrapped schema objects', () => {
+  it('recognizes supported imports, shorthand properties, and wrapped schema objects', () => {
     const sourceText = [
       "import drizzleDefault from 'drizzle-orm/default';",
       "import { pgTable as rootTable } from 'drizzle-orm';",
@@ -23,12 +22,11 @@ describe('createSchemaPropertyClassifier', () => {
       'defineObject({ namedObject: zod.string() });',
       'void drizzleDefault;',
     ].join('\n');
-
     expect(
       classifySchemaProperties(sourceText, {
         requireDrizzleJsDoc: true,
         requireZodJsDoc: true,
-      })
+      }),
     ).toEqual([
       { kind: 'DrizzleSchemaProperty', name: 'namespaceColumn' },
       { kind: 'DrizzleSchemaProperty', name: 'id' },
@@ -38,7 +36,7 @@ describe('createSchemaPropertyClassifier', () => {
     ]);
   });
 
-  test('rejects unsupported imports, call targets, factories, and argument positions', () => {
+  it('rejects unsupported imports, call targets, factories, and argument positions', () => {
     const sourceText = [
       "import * as drizzle from 'drizzle-orm/pg-core';",
       "import { varchar } from 'drizzle-orm/pg-core';",
@@ -62,12 +60,11 @@ describe('createSchemaPropertyClassifier', () => {
       'void zodString;',
       'void nested;',
     ].join('\n');
-
     expect(
       classifySchemaProperties(sourceText, {
         requireDrizzleJsDoc: true,
         requireZodJsDoc: true,
-      })
+      }),
     ).toEqual([]);
     expect(classifySchemaProperties(sourceText)).toEqual([]);
   });
@@ -75,7 +72,7 @@ describe('createSchemaPropertyClassifier', () => {
 
 function classifySchemaProperties(
   sourceText: string,
-  options: SchemaJsDocOptions = {}
+  options: SchemaJsDocOptions = {},
 ): Array<{ kind: SchemaPropertyKind; name: string }> {
   const sourceFile = parseSourceText('source.ts', sourceText);
   const classify = createSchemaPropertyClassifier(sourceFile, options);
@@ -89,7 +86,6 @@ function classifySchemaProperties(
 
     node.forEachChild(visit);
   };
-
   visit(sourceFile);
   return results;
 }

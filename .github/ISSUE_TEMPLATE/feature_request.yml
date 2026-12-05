@@ -1,0 +1,25 @@
+name: Feature request
+description: Propose a new check, option, output format or change in behaviour.
+title: 'feat: '
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Which declarations do you need checked or skipped, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: The check, option or output you have in mind, with a code sample.
+      render: ts
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: Config options, exclusions or other tools you considered.

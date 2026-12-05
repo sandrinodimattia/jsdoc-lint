@@ -6,7 +6,7 @@ import type { ParsedArgs } from './types.ts';
  * @param argv CLI argument list.
  * @returns Parsed arguments.
  */
-export function parseArgs(argv: string[]): ParsedArgs {
+export function parseArgs(argv: Array<string>): ParsedArgs {
   const parsedArgs: ParsedArgs = {
     excludePaths: [],
     excludeFiles: [],
@@ -17,11 +17,10 @@ export function parseArgs(argv: string[]): ParsedArgs {
     help: false,
   };
 
-  for (let index = 0; index < argv.length; index += 1) {
-    const value = argv[index] as string;
-
+  const args = argv.values();
+  for (const value of args) {
     if (value === '--') {
-      parsedArgs.targets.push(...argv.slice(index + 1));
+      parsedArgs.targets.push(...args);
       break;
     }
 
@@ -46,32 +45,27 @@ export function parseArgs(argv: string[]): ParsedArgs {
     }
 
     if (value === '--config') {
-      parsedArgs.configPath = readFlagValue(argv, index, value);
-      index += 1;
+      parsedArgs.configPath = readFlagValue(args, value);
       continue;
     }
 
     if (value === '--exclude-path') {
-      parsedArgs.excludePaths.push(readFlagValue(argv, index, value));
-      index += 1;
+      parsedArgs.excludePaths.push(readFlagValue(args, value));
       continue;
     }
 
     if (value === '--exclude-file') {
-      parsedArgs.excludeFiles.push(readFlagValue(argv, index, value));
-      index += 1;
+      parsedArgs.excludeFiles.push(readFlagValue(args, value));
       continue;
     }
 
     if (value === '--include-ext') {
-      parsedArgs.includeExtensions.push(readFlagValue(argv, index, value));
-      index += 1;
+      parsedArgs.includeExtensions.push(readFlagValue(args, value));
       continue;
     }
 
     if (value === '--root') {
-      parsedArgs.roots.push(readFlagValue(argv, index, value));
-      index += 1;
+      parsedArgs.roots.push(readFlagValue(args, value));
       continue;
     }
 
@@ -108,15 +102,15 @@ export function getHelpText(): string {
 }
 
 /**
- * Reads the value that follows a flag.
+ * Reads and consumes the value that follows a flag.
  *
- * @param argv CLI argument list.
- * @param index Current flag index.
+ * @param args Remaining CLI arguments, positioned after the flag.
  * @param flagName Flag name.
  * @returns Flag value.
+ * @throws When the flag is the last argument or is followed by another flag.
  */
-function readFlagValue(argv: string[], index: number, flagName: string): string {
-  const nextValue = argv[index + 1];
+function readFlagValue(args: ArrayIterator<string>, flagName: string): string {
+  const { value: nextValue } = args.next();
   if (!nextValue || nextValue.startsWith('--')) {
     throw new Error(`Missing value for ${flagName}`);
   }

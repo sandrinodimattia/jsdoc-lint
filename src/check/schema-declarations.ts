@@ -59,7 +59,7 @@ const ZOD_OBJECT_FUNCTION_NAMES = new Set(['object', 'strictObject', 'looseObjec
  */
 export function createSchemaPropertyClassifier(
   sourceFile: ts.SourceFile,
-  options: SchemaJsDocOptions = {}
+  options: SchemaJsDocOptions = {},
 ): (node: ts.Node) => SchemaPropertyKind | null {
   const bindings = collectSchemaBindings(sourceFile, options);
 
@@ -73,7 +73,10 @@ export function createSchemaPropertyClassifier(
  * @param options Enabled schema-member rules.
  * @returns Imported schema bindings.
  */
-function collectSchemaBindings(sourceFile: ts.SourceFile, options: SchemaJsDocOptions): SchemaBindings {
+function collectSchemaBindings(
+  sourceFile: ts.SourceFile,
+  options: SchemaJsDocOptions,
+): SchemaBindings {
   const bindings: SchemaBindings = {
     drizzleTableFunctions: new Set(),
     drizzleNamespaces: new Set(),
@@ -201,10 +204,9 @@ function getSchemaPropertyKind(node: ts.Node, bindings: SchemaBindings): SchemaP
  * @returns Owning call and argument index, or null when the object is not a direct argument.
  */
 function findContainingCallArgument(
-  objectLiteral: ts.ObjectLiteralExpression
+  objectLiteral: ts.ObjectLiteralExpression,
 ): readonly [ts.CallExpression, number] | null {
-  let argument: ts.Node = objectLiteral;
-
+  let argument: ts.Expression = objectLiteral;
   while (
     ts.isAsExpression(argument.parent) ||
     ts.isParenthesizedExpression(argument.parent) ||
@@ -219,7 +221,7 @@ function findContainingCallArgument(
     return null;
   }
 
-  const argumentIndex = argument.parent.arguments.indexOf(argument as ts.Expression);
+  const argumentIndex = argument.parent.arguments.indexOf(argument);
   return [argument.parent, argumentIndex];
 }
 

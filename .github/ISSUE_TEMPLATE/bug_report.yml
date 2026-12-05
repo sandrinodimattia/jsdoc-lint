@@ -1,0 +1,47 @@
+name: Bug report
+description: A declaration is reported that should not be, one is missed, or the CLI fails.
+title: 'bug: '
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: jsdoc-lint version
+      placeholder: 0.6.0
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: Node.js version
+      placeholder: 24.11.0
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: The smallest source file that shows the problem, with your `jsdoc.json` if you use one.
+      render: ts
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      placeholder: pnpm exec jsdoc-lint packages/ui --json
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: The report or error you got.
+    validations:
+      required: true

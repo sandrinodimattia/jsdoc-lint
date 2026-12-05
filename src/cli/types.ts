@@ -30,22 +30,22 @@ export interface ParsedArgs {
   /**
    * Extra excluded path fragments from CLI flags.
    */
-  excludePaths: string[];
+  excludePaths: Array<string>;
 
   /**
    * Extra excluded filename patterns from CLI flags.
    */
-  excludeFiles: string[];
+  excludeFiles: Array<string>;
 
   /**
    * Extensions allowed for the current run.
    */
-  includeExtensions: string[];
+  includeExtensions: Array<string>;
 
   /**
    * Root overrides from CLI flags.
    */
-  roots: string[];
+  roots: Array<string>;
 
   /**
    * Enables JSDoc checks for direct Drizzle table members.
@@ -60,7 +60,7 @@ export interface ParsedArgs {
   /**
    * Positional target paths.
    */
-  targets: string[];
+  targets: Array<string>;
 
   /**
    * Whether to emit JSON output.
