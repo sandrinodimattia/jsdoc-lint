@@ -9,7 +9,7 @@ catalog:
   vite-plus: 1.8.0
   # vite-plus 1.8.0 pins vitest 5.1.1, and `vp test --coverage` refuses a coverage provider of
   # another version, so vitest and @vitest/coverage-v8 stay on 5.1.1 until vite-plus moves.
-  vitest: 5.1.1
+  vitest: 5.1.2
 overrides:
   vite@*: 'catalog:'
   vitest@*: 'catalog:'
