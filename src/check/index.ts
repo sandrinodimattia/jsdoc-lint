@@ -1,6 +1,13 @@
-import { visitSourceFile } from './declarations.ts';
-import { collectPackageInfos, collectSourceFiles, parseSourceFiles, shouldScanPath, toRelativePath } from './files.ts';
 import type { CheckResult, FailureEntry, NormalizedOptions } from './types.ts';
+
+import { visitSourceFile } from './declarations.ts';
+import {
+  collectPackageInfos,
+  collectSourceFiles,
+  parseSourceFiles,
+  shouldScanPath,
+  toRelativePath,
+} from './files.ts';
 
 export { loadConfig, normalizeOptions } from './config.ts';
 export { formatJsonReport, formatReport } from './report.ts';
@@ -21,7 +28,7 @@ export type {
  */
 export function runCheck(options: NormalizedOptions): CheckResult {
   const packageInfos = collectPackageInfos(options);
-  const failures: FailureEntry[] = [];
+  const failures: Array<FailureEntry> = [];
 
   for (const packageInfo of packageInfos) {
     if (!shouldScanPath(packageInfo.root, options.targetFilters)) {
@@ -29,12 +36,9 @@ export function runCheck(options: NormalizedOptions): CheckResult {
     }
 
     const filePaths = collectSourceFiles(packageInfo.root, options).filter((filePath) =>
-      shouldScanPath(filePath, options.targetFilters)
+      shouldScanPath(filePath, options.targetFilters),
     );
-    const sourceFiles = parseSourceFiles(filePaths);
-
-    for (const [index, sourceFile] of sourceFiles.entries()) {
-      const filePath = filePaths[index] as string;
+    for (const { filePath, sourceFile } of parseSourceFiles(filePaths)) {
       visitSourceFile(
         sourceFile,
         (entry) => {
@@ -48,7 +52,7 @@ export function runCheck(options: NormalizedOptions): CheckResult {
         {
           requireDrizzleJsDoc: options.requireDrizzleJsDoc ?? false,
           requireZodJsDoc: options.requireZodJsDoc ?? false,
-        }
+        },
       );
     }
   }

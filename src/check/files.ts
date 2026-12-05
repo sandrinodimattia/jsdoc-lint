@@ -1,11 +1,14 @@
+import type * as ts from 'typescript/unstable/ast';
+import type { APIOptions, Snapshot } from 'typescript/unstable/sync';
+
 import fs from 'node:fs';
 import path from 'node:path';
-
-import type * as ts from 'typescript/unstable/ast';
 import { createVirtualFileSystem } from 'typescript/unstable/fs';
 import { API } from 'typescript/unstable/sync';
 
-import type { NormalizedOptions, PackageInfo } from './types.ts';
+import type { NormalizedOptions, PackageInfo, ParsedSourceFile } from './types.ts';
+
+import { readJsonObject } from './json.ts';
 
 /**
  * Collects workspace package metadata from configured roots.
@@ -13,7 +16,7 @@ import type { NormalizedOptions, PackageInfo } from './types.ts';
  * @param options Normalized checker options.
  * @returns Discovered packages.
  */
-export function collectPackageInfos(options: NormalizedOptions): PackageInfo[] {
+export function collectPackageInfos(options: NormalizedOptions): Array<PackageInfo> {
   const packageRoots = new Set<string>();
 
   for (const root of options.roots) {
@@ -48,7 +51,7 @@ export function collectPackageInfos(options: NormalizedOptions): PackageInfo[] {
   }
 
   return [...packageRoots]
-    .sort((left, right) => left.localeCompare(right))
+    .toSorted((left, right) => left.localeCompare(right))
     .map((packageRoot) => ({
       root: packageRoot,
       relativeRoot: toRelativePath(packageRoot, options.workspaceRoot),
@@ -63,13 +66,10 @@ export function collectPackageInfos(options: NormalizedOptions): PackageInfo[] {
  * @param options Normalized checker options.
  * @returns Absolute file paths.
  */
-export function collectSourceFiles(rootDir: string, options: NormalizedOptions): string[] {
-  const files: string[] = [];
+export function collectSourceFiles(rootDir: string, options: NormalizedOptions): Array<string> {
+  const files: Array<string> = [];
   const queue = [rootDir];
-
-  while (queue.length > 0) {
-    const currentDir = queue.pop() as string;
-
+  for (let currentDir = queue.pop(); currentDir !== undefined; currentDir = queue.pop()) {
     for (const entry of fs.readdirSync(currentDir, { withFileTypes: true })) {
       const entryPath = path.join(currentDir, entry.name);
       if (
@@ -103,7 +103,7 @@ export function collectSourceFiles(rootDir: string, options: NormalizedOptions):
     }
   }
 
-  return files.sort((left, right) => left.localeCompare(right));
+  return files.toSorted((left, right) => left.localeCompare(right));
 }
 
 /**
@@ -113,7 +113,7 @@ export function collectSourceFiles(rootDir: string, options: NormalizedOptions):
  * @param filters Absolute filter paths.
  * @returns True when targets require visiting this path.
  */
-function isTargetedPath(targetPath: string, filters: string[]): boolean {
+function isTargetedPath(targetPath: string, filters: Array<string>): boolean {
   return filters.length > 0 && shouldScanPath(targetPath, filters);
 }
 
@@ -124,7 +124,7 @@ function isTargetedPath(targetPath: string, filters: string[]): boolean {
  * @param filters Absolute filter paths.
  * @returns True when the file is an explicit CLI target.
  */
-function isExplicitFileTarget(filePath: string, filters: string[]): boolean {
+function isExplicitFileTarget(filePath: string, filters: Array<string>): boolean {
   return filters.includes(filePath);
 }
 
@@ -132,34 +132,20 @@ function isExplicitFileTarget(filePath: string, filters: string[]): boolean {
  * Parses JavaScript or TypeScript source files with the TypeScript API.
  *
  * @param filePaths Absolute file paths.
- * @returns Parsed source files in input order.
+ * @returns Each file path with its parsed source file, in input order.
  */
-export function parseSourceFiles(filePaths: string[]): ts.SourceFile[] {
-  if (filePaths.length === 0) {
+export function parseSourceFiles(filePaths: Array<string>): Array<ParsedSourceFile> {
+  const [firstFilePath] = filePaths;
+  if (firstFilePath === undefined) {
     return [];
   }
 
-  const api = new API({ cwd: path.dirname(filePaths[0] as string) });
-
-  try {
-    const snapshot = api.updateSnapshot({ openFiles: filePaths });
-
-    try {
-      return filePaths.map((filePath) => {
-        const sourceFile = snapshot.getDefaultProjectForFile(filePath)?.program.getSourceFile(filePath);
-        /* v8 ignore next 3 -- opening an existing file guarantees a default project and parsed source file. */
-        if (!sourceFile) {
-          throw new Error(`TypeScript could not parse source file: ${filePath}`);
-        }
-
-        return sourceFile;
-      });
-    } finally {
-      snapshot.dispose();
-    }
-  } finally {
-    api.close();
-  }
+  return withSnapshot({ cwd: path.dirname(firstFilePath) }, filePaths, (snapshot) =>
+    filePaths.map((filePath) => ({
+      filePath,
+      sourceFile: getSourceFile(snapshot, filePath, `source file: ${filePath}`),
+    })),
+  );
 }
 
 /**
@@ -169,7 +155,9 @@ export function parseSourceFiles(filePaths: string[]): ts.SourceFile[] {
  * @returns Parsed source file.
  */
 export function parseSourceFile(filePath: string): ts.SourceFile {
-  return parseSourceFiles([filePath])[0] as ts.SourceFile;
+  return withSnapshot({ cwd: path.dirname(filePath) }, [filePath], (snapshot) =>
+    getSourceFile(snapshot, filePath, `source file: ${filePath}`),
+  );
 }
 
 /**
@@ -181,28 +169,13 @@ export function parseSourceFile(filePath: string): ts.SourceFile {
  */
 export function parseSourceText(fileName: string, sourceText: string): ts.SourceFile {
   const filePath = path.resolve('/virtual-jsdoc-lint', fileName);
-  const api = new API({
+  const apiOptions = {
     cwd: path.dirname(filePath),
     fs: createVirtualFileSystem({ [filePath]: sourceText }),
-  });
-
-  try {
-    const snapshot = api.updateSnapshot({ openFiles: [filePath] });
-
-    try {
-      const sourceFile = snapshot.getDefaultProjectForFile(filePath)?.program.getSourceFile(filePath);
-      /* v8 ignore next 3 -- the virtual filesystem always provides the opened source file. */
-      if (!sourceFile) {
-        throw new Error(`TypeScript could not parse source text: ${fileName}`);
-      }
-
-      return sourceFile;
-    } finally {
-      snapshot.dispose();
-    }
-  } finally {
-    api.close();
-  }
+  };
+  return withSnapshot(apiOptions, [filePath], (snapshot) =>
+    getSourceFile(snapshot, filePath, `source text: ${fileName}`),
+  );
 }
 
 /**
@@ -212,7 +185,7 @@ export function parseSourceText(fileName: string, sourceText: string): ts.Source
  * @param filters Absolute filter paths.
  * @returns True when the path should be scanned.
  */
-export function shouldScanPath(targetPath: string, filters: string[]): boolean {
+export function shouldScanPath(targetPath: string, filters: Array<string>): boolean {
   if (filters.length === 0) {
     return true;
   }
@@ -221,7 +194,7 @@ export function shouldScanPath(targetPath: string, filters: string[]): boolean {
     (filterPath) =>
       targetPath === filterPath ||
       targetPath.startsWith(`${filterPath}${path.sep}`) ||
-      filterPath.startsWith(`${targetPath}${path.sep}`)
+      filterPath.startsWith(`${targetPath}${path.sep}`),
   );
 }
 
@@ -244,9 +217,13 @@ export function toRelativePath(targetPath: string, workspaceRoot: string): strin
  * @param excludePaths Normalized excluded path fragments.
  * @returns True when the path should be excluded.
  */
-function matchesExcludedPath(targetPath: string, workspaceRoot: string, excludePaths: string[]): boolean {
+function matchesExcludedPath(
+  targetPath: string,
+  workspaceRoot: string,
+  excludePaths: Array<string>,
+): boolean {
   const relativePath = normalizeToPosix(toRelativePath(targetPath, workspaceRoot));
-  const pathSegments = relativePath.split('/').filter(Boolean);
+  const pathSegments = new Set(relativePath.split('/').filter(Boolean));
 
   return excludePaths.some((excludedPath) => {
     if (!excludedPath) {
@@ -257,7 +234,7 @@ function matchesExcludedPath(targetPath: string, workspaceRoot: string, excludeP
       return relativePath === excludedPath || relativePath.startsWith(`${excludedPath}/`);
     }
 
-    return pathSegments.includes(excludedPath);
+    return pathSegments.has(excludedPath);
   });
 }
 
@@ -269,7 +246,11 @@ function matchesExcludedPath(targetPath: string, workspaceRoot: string, excludeP
  * @param excludePatterns Filename exclusion patterns.
  * @returns True when the file should be excluded.
  */
-function matchesExcludedFile(filePath: string, workspaceRoot: string, excludePatterns: RegExp[]): boolean {
+function matchesExcludedFile(
+  filePath: string,
+  workspaceRoot: string,
+  excludePatterns: Array<RegExp>,
+): boolean {
   const baseName = path.basename(filePath);
   const relativePath = normalizeToPosix(toRelativePath(filePath, workspaceRoot));
 
@@ -284,9 +265,12 @@ function matchesExcludedFile(filePath: string, workspaceRoot: string, excludePat
  * @returns Package display name.
  */
 function readPackageName(packageRoot: string, workspaceRoot: string): string {
-  const packageJsonPath = path.join(packageRoot, 'package.json');
-  const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8')) as { name?: string };
-  return packageJson.name || toRelativePath(packageRoot, workspaceRoot);
+  const packageJson = readJsonObject(path.join(packageRoot, 'package.json'));
+  if (typeof packageJson?.name === 'string' && packageJson.name) {
+    return packageJson.name;
+  }
+
+  return toRelativePath(packageRoot, workspaceRoot);
 }
 
 /**
@@ -307,4 +291,53 @@ function isPackageRoot(targetPath: string): boolean {
  */
 function normalizeToPosix(value: string): string {
   return value.replaceAll(path.sep, '/');
+}
+
+/**
+ * Opens files in a TypeScript API snapshot, reads from it, then releases the snapshot and the API
+ * process, also when reading throws.
+ *
+ * @param apiOptions Options for the TypeScript API process.
+ * @param openFiles Absolute paths of the files to open.
+ * @param read Reads what the caller needs from the snapshot.
+ * @returns What `read` returned.
+ */
+function withSnapshot<T>(
+  apiOptions: APIOptions,
+  openFiles: Array<string>,
+  read: (snapshot: Snapshot) => T,
+): T {
+  const api = new API(apiOptions);
+
+  try {
+    const snapshot = api.updateSnapshot({ openFiles });
+
+    try {
+      return read(snapshot);
+    } finally {
+      snapshot.dispose();
+    }
+  } finally {
+    api.close();
+  }
+}
+
+/**
+ * Returns the parsed source file of a file opened in a snapshot.
+ *
+ * @param snapshot Snapshot the file was opened in.
+ * @param filePath Absolute path of the opened file.
+ * @param description What was parsed, for the error message.
+ * @returns Parsed source file.
+ * @throws When TypeScript has no source file for the path.
+ */
+function getSourceFile(snapshot: Snapshot, filePath: string, description: string): ts.SourceFile {
+  const sourceFile = snapshot.getDefaultProjectForFile(filePath)?.program.getSourceFile(filePath);
+  // An opened file, on disk or virtual, always has a default project and a parsed source file.
+  /* v8 ignore next 3 */
+  if (!sourceFile) {
+    throw new Error(`TypeScript could not parse ${description}`);
+  }
+
+  return sourceFile;
 }

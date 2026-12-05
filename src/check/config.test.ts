@@ -1,12 +1,13 @@
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
+
 import { loadConfig, normalizeOptions } from './config.js';
 import { runCheck } from './index.js';
 
 describe('loadConfig and normalizeOptions', () => {
-  test('loads nearest config and applies config defaults', async () => {
+  it('loads nearest config and applies config defaults', async () => {
     const workspaceRoot = await createWorkspace({
       'jsdoc.json': JSON.stringify({
         roots: ['custom'],
@@ -20,21 +21,22 @@ describe('loadConfig and normalizeOptions', () => {
       'custom/pkg/src/ignore-me.ts': 'export function ignoreFile() {}',
       'custom/pkg/src/nope.js': 'export function ignoreExtension() {}',
     });
-
-    const { config, configPath, configRoot } = loadConfig({ cwd: join(workspaceRoot, 'custom/pkg') });
+    const { config, configPath, configRoot } = loadConfig({
+      cwd: join(workspaceRoot, 'custom/pkg'),
+    });
     const result = runCheck(
       normalizeOptions({
         cwd: workspaceRoot,
         workspaceRoot: configRoot,
         config,
-      })
+      }),
     );
 
     expect(configPath).toBe(join(workspaceRoot, 'jsdoc.json'));
     expect(result.failures.map((failure) => failure.name)).toEqual(['checkMe']);
   });
 
-  test('supports explicit config paths, empty config fallback, CLI overrides, and invalid patterns', async () => {
+  it('supports explicit config paths, empty config fallback, CLI overrides, and invalid patterns', async () => {
     const workspaceRoot = await createWorkspace({
       'config/jsdoc.json': JSON.stringify({ roots: ['configured'], includeExtensions: ['js'] }),
       'configured/pkg/package.json': JSON.stringify({ name: '@scope/configured' }),
@@ -43,7 +45,9 @@ describe('loadConfig and normalizeOptions', () => {
       'override/pkg/src/index.ts': 'export function override() {}',
     });
 
-    expect(() => loadConfig({ cwd: workspaceRoot, configPath: 'missing.json' })).toThrow(/Config file not found/);
+    expect(() => loadConfig({ cwd: workspaceRoot, configPath: 'missing.json' })).toThrow(
+      /Config file not found/,
+    );
 
     const explicitConfig = loadConfig({ cwd: workspaceRoot, configPath: 'config/jsdoc.json' });
     expect(explicitConfig.configRoot).toBe(join(workspaceRoot, 'config'));
@@ -60,13 +64,13 @@ describe('loadConfig and normalizeOptions', () => {
         config: explicitConfig.config,
         roots: ['override', 'override'],
         includeExtensions: ['.ts'],
-      })
+      }),
     );
     expect(result.failures.map((failure) => failure.name)).toEqual(['override']);
     expect(() => normalizeOptions({ excludeFiles: ['['] })).toThrow(/Invalid exclude-file pattern/);
   });
 
-  test('normalizes optional schema JSDoc rules', () => {
+  it('normalizes optional schema JSDoc rules', () => {
     expect(normalizeOptions()).toMatchObject({
       requireDrizzleJsDoc: false,
       requireZodJsDoc: false,
@@ -77,7 +81,7 @@ describe('loadConfig and normalizeOptions', () => {
           requireDrizzleJsDoc: true,
           requireZodJsDoc: true,
         },
-      })
+      }),
     ).toMatchObject({
       requireDrizzleJsDoc: true,
       requireZodJsDoc: true,
@@ -90,14 +94,21 @@ describe('loadConfig and normalizeOptions', () => {
         },
         requireDrizzleJsDoc: false,
         requireZodJsDoc: false,
-      })
+      }),
     ).toMatchObject({
       requireDrizzleJsDoc: false,
       requireZodJsDoc: false,
     });
   });
 
-  test('enables schema JSDoc rules from config', async () => {
+  it('rejects a config file that is not a JSON object', async () => {
+    const workspaceRoot = await createWorkspace({ 'jsdoc.json': 'null' });
+    expect(() => loadConfig({ cwd: workspaceRoot })).toThrow(
+      `Config file must contain a JSON object: ${join(workspaceRoot, 'jsdoc.json')}`,
+    );
+  });
+
+  it('enables schema JSDoc rules from config', async () => {
     const workspaceRoot = await createWorkspace({
       'jsdoc.json': JSON.stringify({
         roots: ['packages'],
@@ -121,9 +132,9 @@ describe('loadConfig and normalizeOptions', () => {
       ].join('\n'),
     });
     const { config, configRoot } = loadConfig({ cwd: workspaceRoot });
-
-    const result = runCheck(normalizeOptions({ cwd: workspaceRoot, workspaceRoot: configRoot, config }));
-
+    const result = runCheck(
+      normalizeOptions({ cwd: workspaceRoot, workspaceRoot: configRoot, config }),
+    );
     expect(result.failures.map(({ kind, name }) => ({ kind, name }))).toEqual([
       { kind: 'DrizzleSchemaProperty', name: 'id' },
       { kind: 'ZodSchemaProperty', name: 'displayName' },
@@ -139,7 +150,7 @@ async function createWorkspace(files: Record<string, string>): Promise<string> {
       const absolutePath = join(workspaceRoot, filePath);
       await mkdir(join(absolutePath, '..'), { recursive: true });
       await writeFile(absolutePath, contents);
-    })
+    }),
   );
 
   return workspaceRoot;

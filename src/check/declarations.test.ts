@@ -1,10 +1,12 @@
-import { describe, expect, test } from 'vitest';
-import { visitSourceFile } from './declarations.js';
-import { parseSourceText } from './files.js';
+import { describe, expect, it } from 'vite-plus/test';
+
 import type { FailureEntry } from './types.js';
 
+import { visitSourceFile } from './declarations.js';
+import { parseSourceText } from './files.js';
+
 describe('visitSourceFile', () => {
-  test('reports every supported documentable declaration kind', () => {
+  it('reports every supported documentable declaration kind', () => {
     const failures = collectDeclarationFailures(
       [
         'export class Widget {',
@@ -53,9 +55,8 @@ describe('visitSourceFile', () => {
         'const two = 2;',
         'for (const loopArrow = () => {}; false;) {}',
       ].join('\n'),
-      'all.tsx'
+      'all.tsx',
     );
-
     expect(failures.map(({ kind, name }) => ({ kind, name }))).toEqual([
       { kind: 'ClassDeclaration', name: 'Widget' },
       { kind: 'PropertyDeclaration', name: 'value' },
@@ -92,7 +93,7 @@ describe('visitSourceFile', () => {
     ]);
   });
 
-  test('accepts documented declarations and reports documented member spacing', () => {
+  it('accepts documented declarations and reports documented member spacing', () => {
     const failures = collectDeclarationFailures(
       [
         '/**',
@@ -164,9 +165,8 @@ describe('visitSourceFile', () => {
         ' * Final.',
         ' */',
         'const finalValue = 1;',
-      ].join('\n')
+      ].join('\n'),
     );
-
     expect(failures.map(({ kind, name }) => ({ kind, name }))).toEqual([
       { kind: 'PropertyDeclarationSpacing', name: 'first' },
       { kind: 'PropertySignature', name: 'id' },
@@ -176,7 +176,7 @@ describe('visitSourceFile', () => {
     ]);
   });
 
-  test('reports single-line JSDoc on every documentable declaration kind', () => {
+  it('reports single-line JSDoc on every documentable declaration kind', () => {
     const failures = collectDeclarationFailures(
       [
         '/** Widget. */',
@@ -225,9 +225,8 @@ describe('visitSourceFile', () => {
         '  /** Nested function. */',
         '  nestedFunction: function () {}',
         '});',
-      ].join('\n')
+      ].join('\n'),
     );
-
     expect(failures.map(({ kind, name }) => ({ kind, name }))).toEqual([
       { kind: 'ClassDeclaration', name: 'Widget' },
       { kind: 'PropertyDeclaration', name: 'value' },
@@ -250,7 +249,7 @@ describe('visitSourceFile', () => {
     ]);
   });
 
-  test('reports undocumented members in an inline class heritage type argument', () => {
+  it('reports undocumented members in an inline class heritage type argument', () => {
     const failures = collectDeclarationFailures(
       [
         '/**',
@@ -260,16 +259,15 @@ describe('visitSourceFile', () => {
         '  readonly cause: unknown;',
         '  readonly message: string;',
         '}> {}',
-      ].join('\n')
+      ].join('\n'),
     );
-
     expect(failures.map(({ kind, name }) => ({ kind, name }))).toEqual([
       { kind: 'PropertySignature', name: 'cause' },
       { kind: 'PropertySignature', name: 'message' },
     ]);
   });
 
-  test('reports undocumented members in a generic call chain used by a class extends clause', () => {
+  it('reports undocumented members in a generic call chain used by a class extends clause', () => {
     const failures = collectDeclarationFailures(
       [
         '/**',
@@ -282,16 +280,15 @@ describe('visitSourceFile', () => {
         '    readonly onPoolError: (error: Error) => void;',
         '  }',
         ">()('@monetti/api/DatabaseOptions') {}",
-      ].join('\n')
+      ].join('\n'),
     );
-
     expect(failures.map(({ kind, name }) => ({ kind, name }))).toEqual([
       { kind: 'PropertySignature', name: 'database' },
       { kind: 'PropertySignature', name: 'onPoolError' },
     ]);
   });
 
-  test('ignores call type arguments that are not part of a class extends callee chain', () => {
+  it('ignores call type arguments that are not part of a class extends callee chain', () => {
     const failures = collectDeclarationFailures(
       [
         '/**',
@@ -306,13 +303,12 @@ describe('visitSourceFile', () => {
         'export const value = factory<{',
         '  alsoIgnored: string;',
         '}>();',
-      ].join('\n')
+      ].join('\n'),
     );
-
     expect(failures).toEqual([]);
   });
 
-  test('ignores function-valued properties inside nested runtime objects', () => {
+  it('ignores function-valued properties inside nested runtime objects', () => {
     const failures = collectDeclarationFailures(
       [
         '/**',
@@ -336,13 +332,12 @@ describe('visitSourceFile', () => {
         '    }),',
         '  );',
         '}',
-      ].join('\n')
+      ].join('\n'),
     );
-
     expect(failures).toEqual([]);
   });
 
-  test('requires class JSDoc independently of inline class heritage member JSDoc', () => {
+  it('requires class JSDoc independently of inline class heritage member JSDoc', () => {
     const failures = collectDeclarationFailures(
       [
         "export class RuntimeConfigError extends Data.TaggedError('RuntimeConfigError')<{",
@@ -356,15 +351,14 @@ describe('visitSourceFile', () => {
         '   */',
         '  readonly message: string;',
         '}> {}',
-      ].join('\n')
+      ].join('\n'),
     );
-
     expect(failures.map(({ kind, name }) => ({ kind, name }))).toEqual([
       { kind: 'ClassDeclaration', name: 'RuntimeConfigError' },
     ]);
   });
 
-  test('optionally reports undocumented Drizzle table members', () => {
+  it('optionally reports undocumented Drizzle table members', () => {
     const sourceText = [
       "import { sql } from 'drizzle-orm';",
       "import { check, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';",
@@ -386,13 +380,14 @@ describe('visitSourceFile', () => {
       `  (table) => [check('workspaces_display_name_not_blank', sql\`char_length(btrim(\${table.displayName})) > 0\`)],`,
       ');',
     ].join('\n');
-
     expect(collectDeclarationFailures(sourceText)).toEqual([]);
     expect(
-      collectDeclarationFailures(sourceText, 'source.ts', { requireDrizzleJsDoc: true }).map(({ kind, name }) => ({
-        kind,
-        name,
-      }))
+      collectDeclarationFailures(sourceText, 'source.ts', { requireDrizzleJsDoc: true }).map(
+        ({ kind, name }) => ({
+          kind,
+          name,
+        }),
+      ),
     ).toEqual([
       { kind: 'DrizzleSchemaProperty', name: 'id' },
       { kind: 'DrizzleSchemaProperty', name: 'displayName' },
@@ -401,7 +396,7 @@ describe('visitSourceFile', () => {
     ]);
   });
 
-  test('optionally reports undocumented Zod object members', () => {
+  it('optionally reports undocumented Zod object members', () => {
     const sourceText = [
       "import { z } from 'zod';",
       '',
@@ -415,13 +410,14 @@ describe('visitSourceFile', () => {
       '  }),',
       '});',
     ].join('\n');
-
     expect(collectDeclarationFailures(sourceText)).toEqual([]);
     expect(
-      collectDeclarationFailures(sourceText, 'source.ts', { requireZodJsDoc: true }).map(({ kind, name }) => ({
-        kind,
-        name,
-      }))
+      collectDeclarationFailures(sourceText, 'source.ts', { requireZodJsDoc: true }).map(
+        ({ kind, name }) => ({
+          kind,
+          name,
+        }),
+      ),
     ).toEqual([
       { kind: 'ZodSchemaProperty', name: 'id' },
       { kind: 'ZodSchemaProperty', name: 'profile' },
@@ -429,7 +425,7 @@ describe('visitSourceFile', () => {
     ]);
   });
 
-  test('recognizes aliased Drizzle and namespace Zod imports', () => {
+  it('recognizes aliased Drizzle and namespace Zod imports', () => {
     const sourceText = [
       "import { pgTable as defineTable, uuid } from 'drizzle-orm/pg-core';",
       "import * as schema from 'zod';",
@@ -454,16 +450,15 @@ describe('visitSourceFile', () => {
       '  displayName: schema.string(),',
       '});',
     ].join('\n');
-
     expect(
       collectDeclarationFailures(sourceText, 'source.ts', {
         requireDrizzleJsDoc: true,
         requireZodJsDoc: true,
-      })
+      }),
     ).toEqual([]);
   });
 
-  test('ignores members of inline parameter object types', () => {
+  it('ignores members of inline parameter object types', () => {
     const failures = collectDeclarationFailures(
       [
         '/**',
@@ -475,9 +470,8 @@ describe('visitSourceFile', () => {
         '}) {',
         '  return input;',
         '}',
-      ].join('\n')
+      ].join('\n'),
     );
-
     expect(failures).toEqual([]);
   });
 });
@@ -485,11 +479,10 @@ describe('visitSourceFile', () => {
 function collectDeclarationFailures(
   sourceText: string,
   fileName = 'source.ts',
-  options: { requireDrizzleJsDoc?: boolean; requireZodJsDoc?: boolean } = {}
-): Pick<FailureEntry, 'kind' | 'line' | 'name'>[] {
-  const failures: Pick<FailureEntry, 'kind' | 'line' | 'name'>[] = [];
+  options: { requireDrizzleJsDoc?: boolean; requireZodJsDoc?: boolean } = {},
+): Array<Pick<FailureEntry, 'kind' | 'line' | 'name'>> {
+  const failures: Array<Pick<FailureEntry, 'kind' | 'line' | 'name'>> = [];
   const sourceFile = parseSourceText(fileName, sourceText);
-
   visitSourceFile(sourceFile, (failure) => failures.push(failure), options);
 
   return failures;

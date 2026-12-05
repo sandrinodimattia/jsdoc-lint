@@ -57,27 +57,27 @@ export interface NormalizeOptionsInput {
   /**
    * Root directories to scan for packages.
    */
-  roots?: string[];
+  roots?: Array<string>;
 
   /**
    * CLI target paths to scope scanning.
    */
-  targets?: string[];
+  targets?: Array<string>;
 
   /**
    * Additional excluded path fragments.
    */
-  excludePaths?: string[];
+  excludePaths?: Array<string>;
 
   /**
    * Additional excluded filename patterns.
    */
-  excludeFiles?: string[];
+  excludeFiles?: Array<string>;
 
   /**
    * File extensions to include in the scan.
    */
-  includeExtensions?: string[];
+  includeExtensions?: Array<string>;
 
   /**
    * Whether direct Drizzle table members require JSDoc.
@@ -102,12 +102,12 @@ export interface NormalizedOptions {
   /**
    * Top-level roots scanned for packages.
    */
-  roots: string[];
+  roots: Array<string>;
 
   /**
    * Absolute path filters passed on the command line.
    */
-  targetFilters: string[];
+  targetFilters: Array<string>;
 
   /**
    * Allowed source file extensions.
@@ -117,12 +117,12 @@ export interface NormalizedOptions {
   /**
    * Normalized excluded path fragments.
    */
-  excludePaths: string[];
+  excludePaths: Array<string>;
 
   /**
    * Compiled filename exclusion patterns.
    */
-  excludeFilePatterns: RegExp[];
+  excludeFilePatterns: Array<RegExp>;
 
   /**
    * Whether direct Drizzle table members require JSDoc. Defaults to false.
@@ -177,7 +177,7 @@ export interface CheckResult {
   /**
    * Missing-doc diagnostics produced by the scan.
    */
-  failures: FailureEntry[];
+  failures: Array<FailureEntry>;
 }
 
 /**
@@ -223,4 +223,19 @@ export interface DocumentableDeclaration {
    * AST node used for source position reporting.
    */
   reportTarget: ts.Node;
+}
+
+/**
+ * Internal pairing of a scanned file path with its parsed source file.
+ */
+export interface ParsedSourceFile {
+  /**
+   * Absolute path of the scanned file.
+   */
+  filePath: string;
+
+  /**
+   * Source file TypeScript parsed from the path.
+   */
+  sourceFile: ts.SourceFile;
 }

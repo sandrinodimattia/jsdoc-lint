@@ -1,4 +1,9 @@
-import type { CheckResult, FailureEntry } from './types.ts';
+import type { CheckResult } from './types.ts';
+
+/**
+ * An array with at least one item, so its first item is always defined.
+ */
+type NonEmptyArray<T> = [T, ...Array<T>];
 
 /**
  * Formats checker failures for terminal output.
@@ -12,24 +17,20 @@ export function formatReport(result: CheckResult): string {
   }
 
   const packageGroups = groupBy(result.failures, (failure) => failure.packageName);
-  const packageNames = [...packageGroups.keys()].sort((left, right) => left.localeCompare(right));
   const lines = [
     `Missing multiline JSDoc comments in ${result.failures.length} declaration${result.failures.length === 1 ? '' : 's'} across ${packageGroups.size} package${packageGroups.size === 1 ? '' : 's'}.`,
     '',
   ];
 
-  for (const packageName of packageNames) {
-    const packageFailures = packageGroups.get(packageName) as FailureEntry[];
-    const packageRelativeRoot = (packageFailures[0] as FailureEntry).packageRelativeRoot;
+  for (const [packageName, packageFailures] of sortByKey(packageGroups)) {
+    const [{ packageRelativeRoot }] = packageFailures;
     lines.push(`${packageName} (${packageRelativeRoot})`);
 
     const fileGroups = groupBy(packageFailures, (failure) => failure.relativeFilePath);
-    const filePaths = [...fileGroups.keys()].sort((left, right) => left.localeCompare(right));
-
-    for (const filePath of filePaths) {
+    for (const [filePath, failures] of sortByKey(fileGroups)) {
       lines.push(`  ${filePath}`);
 
-      const fileFailures = (fileGroups.get(filePath) as FailureEntry[]).sort((left, right) => left.line - right.line);
+      const fileFailures = failures.toSorted((left, right) => left.line - right.line);
       for (const failure of fileFailures) {
         const line = String(failure.line).padStart(4, ' ');
         const kind = failure.kind.padEnd(20, ' ');
@@ -61,8 +62,8 @@ export function formatJsonReport(result: CheckResult): string {
  * @param getKey Key selector.
  * @returns Grouped items.
  */
-function groupBy<T>(items: T[], getKey: (item: T) => string): Map<string, T[]> {
-  const groups = new Map<string, T[]>();
+function groupBy<T>(items: Array<T>, getKey: (item: T) => string): Map<string, NonEmptyArray<T>> {
+  const groups = new Map<string, NonEmptyArray<T>>();
 
   for (const item of items) {
     const key = getKey(item);
@@ -76,4 +77,15 @@ function groupBy<T>(items: T[], getKey: (item: T) => string): Map<string, T[]> {
   }
 
   return groups;
+}
+
+/**
+ * Returns a map's entries ordered by key.
+ *
+ * @template T
+ * @param groups Groups to order.
+ * @returns Key and group pairs, sorted by key.
+ */
+function sortByKey<T>(groups: Map<string, T>): Array<[string, T]> {
+  return [...groups].toSorted(([left], [right]) => left.localeCompare(right));
 }
